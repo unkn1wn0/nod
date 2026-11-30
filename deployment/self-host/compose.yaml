@@ -1,5 +1,4 @@
 name: nod-server
-
 services:
   server:
     build:
@@ -8,7 +7,9 @@ services:
     image: nod-server:${NOD_IMAGE_TAG:-local}
     restart: unless-stopped
     init: true
-    env_file: ${NOD_ENV_FILE:-.env}
+    env_file:
+      - path: ../../stack.env
+        required: false
     environment:
       NODE_ENV: production
       NOD_ENVIRONMENT: production
@@ -50,7 +51,6 @@ services:
       timeout: 6s
       retries: 10
       start_period: 60s
-
   postgres:
     image: postgres:17-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb
     restart: unless-stopped
@@ -66,9 +66,11 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
-
   runtime:
-    image: node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+    build:
+      context: .
+      dockerfile: Dockerfile.runtime
+    image: nod-runtime:${NOD_IMAGE_TAG:-local}
     restart: unless-stopped
     init: true
     command: ['node', '/app/docker-proxy.mjs']
@@ -76,15 +78,13 @@ services:
       WORKSPACE_CONTAINER: nod-workspace-${COMPOSE_PROJECT_NAME:-nod-server}
       BROWSER_CONTAINER: nod-browser-${COMPOSE_PROJECT_NAME:-nod-server}
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ./docker-proxy.mjs:/app/docker-proxy.mjs:ro
+      - /data/docker.sock:/var/run/docker.sock
     networks: [control]
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     pids_limit: 64
     mem_limit: 128m
-
   browser:
     build:
       context: ../..
@@ -117,7 +117,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
-
   workspace:
     build:
       context: ../..
@@ -139,7 +138,6 @@ services:
         condition: service_healthy
         restart: true
     command: ['sleep', 'infinity']
-
   workspace-network:
     image: nod-workspace:${NOD_IMAGE_TAG:-local}
     pull_policy: never
@@ -162,7 +160,6 @@ services:
       interval: 2s
       timeout: 3s
       retries: 10
-
   https:
     image: caddy:2.11.7-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
     profiles: [https]
@@ -201,7 +198,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 6
-
 networks:
   backend:
     internal: true
@@ -210,7 +206,6 @@ networks:
   outbound:
   browser:
   workspace:
-
 volumes:
   server-data:
   postgres-data:
